@@ -93,11 +93,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Oldest supported, current 4.0 patch, and current 4.1 patch.
+        # Oldest supported, then the current patch of each supported line
+        # (4.0, 4.1 and 4.2 -- the last is the version we build with).
         # 3.5.x is the supported floor -- see "Compatibility" in README.md.
         # Bump these deliberately; raising the floor is a breaking change
         # for consumers and warrants a minor release of this library.
-        spring-boot: [ '3.5.16', '4.0.8', '4.1.2' ]
+        spring-boot: [ '3.5.16', '4.0.8', '4.1.2', '4.2.0' ]
 
     steps:
       - name: Checkout code
