@@ -228,6 +228,7 @@ resolves Boot 3.5, and nothing here overrides it.
 | 3.5.x | Supported (floor) |
 | 4.0.x | Supported |
 | 4.1.x | Supported |
+| 4.2.x | Supported |
 
 Every release is tested against each of these lines, and the jar we publish is
 additionally run against the 3.5.x floor to catch any newer API baked into the
