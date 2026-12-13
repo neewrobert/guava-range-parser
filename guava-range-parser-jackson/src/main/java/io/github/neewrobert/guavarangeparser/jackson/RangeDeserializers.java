@@ -6,9 +6,16 @@ import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.deser.Deserializers;
 import com.google.common.collect.Range;
+import io.github.neewrobert.guavarangeparser.core.RangeParser;
 
 /** Jackson deserializers provider for Guava Range types. */
 class RangeDeserializers extends Deserializers.Base {
+
+  private final RangeParser parser;
+
+  RangeDeserializers(RangeParser parser) {
+    this.parser = parser;
+  }
 
   @Override
   public JsonDeserializer<?> findBeanDeserializer(
@@ -18,7 +25,7 @@ class RangeDeserializers extends Deserializers.Base {
       if (elementType == null) {
         elementType = config.getTypeFactory().constructType(Object.class);
       }
-      return new RangeDeserializer(elementType);
+      return new RangeDeserializer(elementType, parser);
     }
     return null;
   }

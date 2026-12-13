@@ -22,17 +22,18 @@ import java.io.IOException;
 class RangeDeserializer extends JsonDeserializer<Range<?>> implements ContextualDeserializer {
 
   private final JavaType elementType;
-  private static final RangeParser PARSER = RangeParser.builder().build();
+  private final RangeParser parser;
 
-  RangeDeserializer(JavaType elementType) {
+  RangeDeserializer(JavaType elementType, RangeParser parser) {
     this.elementType = elementType;
+    this.parser = parser;
   }
 
   @Override
   public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) {
     JavaType type = ctxt.getContextualType();
     if (type != null && type.containedTypeCount() > 0) {
-      return new RangeDeserializer(type.containedType(0));
+      return new RangeDeserializer(type.containedType(0), parser);
     }
     return this;
   }
@@ -55,7 +56,7 @@ class RangeDeserializer extends JsonDeserializer<Range<?>> implements Contextual
     Class<T> rawClass = (Class<T>) elementType.getRawClass();
 
     try {
-      return PARSER.parseRange(notation, rawClass);
+      return parser.parseRange(notation, rawClass);
     } catch (RangeParseException e) {
       return (Range<T>) ctxt.handleWeirdStringValue(Range.class, notation, e.getMessage());
     }

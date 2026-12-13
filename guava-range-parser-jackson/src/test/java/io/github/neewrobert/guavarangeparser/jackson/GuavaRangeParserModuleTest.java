@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.google.common.collect.Range;
 import io.github.neewrobert.guavarangeparser.core.InfinityStyle;
+import io.github.neewrobert.guavarangeparser.core.RangeParser;
 import java.time.Duration;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Nested;
@@ -31,6 +32,26 @@ class GuavaRangeParserModuleTest {
       GuavaRangeParserModule module =
           GuavaRangeParserModule.builder().infinityStyle(InfinityStyle.WORD_FULL).build();
       assertThat(module.getInfinityStyle()).isEqualTo(InfinityStyle.WORD_FULL);
+    }
+
+    @Test
+    void defaultModuleHasParser() {
+      GuavaRangeParserModule module = new GuavaRangeParserModule();
+      assertThat(module.getParser()).isNotNull();
+    }
+
+    @Test
+    void builderConfiguresParser() {
+      RangeParser parser = RangeParser.builder().lenient(true).build();
+      GuavaRangeParserModule module = GuavaRangeParserModule.builder().parser(parser).build();
+      assertThat(module.getParser()).isSameAs(parser);
+    }
+
+    @Test
+    void builderRejectsNullParser() {
+      assertThatThrownBy(() -> GuavaRangeParserModule.builder().parser(null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("parser must not be null");
     }
 
     @Test
@@ -285,6 +306,95 @@ class GuavaRangeParserModuleTest {
       Range<Duration> range = mapper.readValue("\"[PT1H..PT24H)\"", new TypeReference<>() {});
       assertThat(range).isEqualTo(Range.closedOpen(Duration.ofHours(1), Duration.ofHours(24)));
     }
+  }
+
+  @Nested
+  class ConfiguredParser {
+
+    @Test
+    void defaultModuleRejectsBracketLessNotation() {
+      ObjectMapper mapper = new ObjectMapper().registerModule(new GuavaRangeParserModule());
+      assertThatThrownBy(
+              () -> mapper.readValue("\"0..100\"", new TypeReference<Range<Integer>>() {}))
+          .isInstanceOf(InvalidFormatException.class);
+    }
+
+    @Test
+    void lenientParserAcceptsBracketLessNotation() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(RangeParser.builder().lenient(true).build());
+      Range<Integer> range = mapper.readValue("\"0..100\"", new TypeReference<>() {});
+      assertThat(range).isEqualTo(Range.closedOpen(0, 100));
+    }
+
+    @Test
+    void lenientParserAppliesToPojoFields() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(RangeParser.builder().lenient(true).build());
+      Stock stock = mapper.readValue("{\"quantity\":\"0..100\"}", Stock.class);
+      assertThat(stock.quantity()).isEqualTo(Range.closedOpen(0, 100));
+    }
+
+    @Test
+    void defaultModuleRejectsUnregisteredType() {
+      ObjectMapper mapper = new ObjectMapper().registerModule(new GuavaRangeParserModule());
+      assertThatThrownBy(
+              () -> mapper.readValue("\"[v1..v3]\"", new TypeReference<Range<Version>>() {}))
+          .isInstanceOf(InvalidFormatException.class)
+          .hasMessageContaining("No type adapter registered for");
+    }
+
+    @Test
+    void customTypeAdapterIsUsed() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(versionParser());
+      Range<Version> range = mapper.readValue("\"[v1..v3]\"", new TypeReference<>() {});
+      assertThat(range).isEqualTo(Range.closed(new Version(1), new Version(3)));
+    }
+
+    @Test
+    void customTypeAdapterAppliesToPojoFields() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(versionParser());
+      Release release = mapper.readValue("{\"supported\":\"[v2..+∞)\"}", Release.class);
+      assertThat(release.supported()).isEqualTo(Range.atLeast(new Version(2)));
+    }
+
+    @Test
+    void customTypeRoundTrips() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(versionParser());
+      Range<Version> original = Range.closedOpen(new Version(1), new Version(4));
+      String json = mapper.writeValueAsString(original);
+      Range<Version> deserialized = mapper.readValue(json, new TypeReference<>() {});
+      assertThat(json).isEqualTo("\"[v1..v4)\"");
+      assertThat(deserialized).isEqualTo(original);
+    }
+
+    private static ObjectMapper mapperWith(RangeParser parser) {
+      return new ObjectMapper()
+          .registerModule(GuavaRangeParserModule.builder().parser(parser).build());
+    }
+
+    private static RangeParser versionParser() {
+      return RangeParser.builder().registerType(Version.class, Version::parse).build();
+    }
+
+    record Version(int major) implements Comparable<Version> {
+
+      static Version parse(String value) {
+        return new Version(Integer.parseInt(value.substring(1)));
+      }
+
+      @Override
+      public int compareTo(Version other) {
+        return Integer.compare(major, other.major);
+      }
+
+      @Override
+      public String toString() {
+        return "v" + major;
+      }
+    }
+
+    record Stock(Range<Integer> quantity) {}
+
+    record Release(Range<Version> supported) {}
   }
 
   @Nested
