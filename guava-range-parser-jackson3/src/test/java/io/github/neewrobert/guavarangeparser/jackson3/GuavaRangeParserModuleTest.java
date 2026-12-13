@@ -72,9 +72,12 @@ class GuavaRangeParserModuleTest {
     }
 
     @Test
-    void moduleHasVersion() {
-      GuavaRangeParserModule module = new GuavaRangeParserModule();
-      assertThat(module.version()).isNotNull();
+    void moduleReportsItsArtifactVersion() {
+      var version = new GuavaRangeParserModule().version();
+      assertThat(version.isUnknownVersion()).isFalse();
+      assertThat(version.getGroupId()).isEqualTo("io.github.neewrobert");
+      assertThat(version.getArtifactId()).isEqualTo("guava-range-parser-jackson3");
+      assertThat(version.toString()).matches("\\d+\\.\\d+\\.\\d+.*");
     }
   }
 

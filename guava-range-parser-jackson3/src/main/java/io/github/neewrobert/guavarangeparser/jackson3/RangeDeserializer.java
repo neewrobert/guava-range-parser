@@ -6,53 +6,59 @@ import io.github.neewrobert.guavarangeparser.core.RangeParser;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
-import tools.jackson.databind.BeanProperty;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JavaType;
-import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.deser.std.StdDeserializer;
 
 /**
  * Jackson 3 deserializer for Guava Range objects.
  *
  * <p>Deserializes Range objects from string notation (e.g., "[0..100)", "(-∞..+∞)"). The element
- * type is taken from the declared type, such as {@code Range<Integer>}, when Jackson contextualizes
- * the deserializer.
+ * type is taken from the declared type, such as {@code Range<Integer>}, that the deserializer is
+ * built for.
+ *
+ * <p>Empty and blank strings follow the mapper's coercion configuration: they are an error by
+ * default and become {@code null} when coercion allows it, for example with {@code
+ * DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT}.
  */
-class RangeDeserializer extends ValueDeserializer<Range<?>> {
+final class RangeDeserializer extends StdDeserializer<Range<?>> {
 
-  private final RangeParser parser;
-  private final JavaType elementType;
+  private final RangeReader reader;
 
-  RangeDeserializer(RangeParser parser, JavaType elementType) {
-    this.parser = parser;
-    this.elementType = elementType;
-  }
-
-  @Override
-  public ValueDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) {
-    JavaType type = ctxt.getContextualType();
-    if (type != null && type.containedTypeCount() > 0) {
-      return new RangeDeserializer(parser, type.containedType(0));
-    }
-    return this;
+  RangeDeserializer(RangeParser parser, JavaType rangeType) {
+    super(rangeType);
+    this.reader = new RangeReader(parser, rangeType);
   }
 
   @Override
   public Range<?> deserialize(JsonParser p, DeserializationContext ctxt) throws JacksonException {
-    if (p.currentToken() != JsonToken.VALUE_STRING) {
-      return (Range<?>) ctxt.handleUnexpectedToken(Range.class, p);
+    if (!p.hasToken(JsonToken.VALUE_STRING)) {
+      return (Range<?>) ctxt.handleUnexpectedToken(getValueType(ctxt), p);
     }
     String notation = p.getString();
-    Class<?> rawClass = elementType == null ? Object.class : elementType.getRawClass();
+    CoercionAction coercion = _checkFromStringCoercion(ctxt, notation);
+    if (coercion == CoercionAction.AsNull || coercion == CoercionAction.AsEmpty) {
+      return null;
+    }
     try {
-      return parse(notation, rawClass);
+      return reader.read(notation);
     } catch (RangeParseException e) {
-      return (Range<?>) ctxt.handleWeirdStringValue(Range.class, notation, e.getMessage());
+      return handleInvalidNotation(ctxt, notation, e);
     }
   }
 
-  @SuppressWarnings("unchecked")
-  private <T extends Comparable<?>> Range<T> parse(String notation, Class<?> rawClass) {
-    return parser.parseRange(notation, (Class<T>) rawClass);
+  /**
+   * Reports invalid notation through Jackson, so problem handlers can still recover, and keeps the
+   * parse failure as the cause of the exception Jackson raises.
+   */
+  private Range<?> handleInvalidNotation(
+      DeserializationContext ctxt, String notation, RangeParseException parseFailure) {
+    try {
+      return (Range<?>)
+          ctxt.handleWeirdStringValue(handledType(), notation, "%s", parseFailure.getMessage());
+    } catch (JacksonException e) {
+      throw FailureCauses.attach(e, parseFailure);
+    }
   }
 }

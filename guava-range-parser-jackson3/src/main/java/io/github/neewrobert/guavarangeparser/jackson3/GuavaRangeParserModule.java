@@ -6,9 +6,17 @@ import com.google.common.collect.Range;
 import io.github.neewrobert.guavarangeparser.core.InfinityStyle;
 import io.github.neewrobert.guavarangeparser.core.RangeFormatter;
 import io.github.neewrobert.guavarangeparser.core.RangeParser;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.NotSerializableException;
+import java.io.ObjectStreamException;
+import java.io.Serial;
+import java.io.Serializable;
+import java.io.UncheckedIOException;
+import java.util.Properties;
 import tools.jackson.core.Version;
+import tools.jackson.core.util.VersionUtil;
 import tools.jackson.databind.JacksonModule;
-import tools.jackson.databind.module.SimpleDeserializers;
 import tools.jackson.databind.module.SimpleSerializers;
 
 /**
@@ -42,27 +50,47 @@ import tools.jackson.databind.module.SimpleSerializers;
  *     .build();
  * }</pre>
  *
+ * <p>Ranges are also supported as map keys, written in the same notation as values.
+ *
+ * <p><b>Polymorphic typing.</b> A range is written as a typed string scalar when type information
+ * is requested, for example under default typing. Reading it back needs a declared element type:
+ * the type id only names the raw {@code Range} class, so a range read into an {@code Object}-typed
+ * slot fails with a "No type adapter registered" error.
+ *
+ * <p><b>Java serialization.</b> Jackson 3 keeps registered modules in the serializable state of a
+ * mapper. A module that uses the default parser is serializable, so such a mapper can be
+ * serialized. A module built with a custom {@link Builder#parser(RangeParser) parser} is not,
+ * because a parser holds arbitrary type adapters; serializing it fails with a {@link
+ * NotSerializableException}.
+ *
  * @see io.github.neewrobert.guavarangeparser.core.RangeParser
  * @see io.github.neewrobert.guavarangeparser.core.RangeFormatter
  */
-public final class GuavaRangeParserModule extends JacksonModule {
+public final class GuavaRangeParserModule extends JacksonModule implements Serializable {
+
+  @Serial private static final long serialVersionUID = 1L;
 
   private static final String MODULE_NAME = "guava-range-parser";
+  private static final String GROUP_ID = "io.github.neewrobert";
+  private static final String ARTIFACT_ID = "guava-range-parser-jackson3";
+  private static final Version VERSION = loadVersion();
 
   @SuppressWarnings("unchecked")
   private static final Class<Range<?>> RANGE_TYPE = (Class<Range<?>>) (Class<?>) Range.class;
 
   private final InfinityStyle infinityStyle;
-  private final RangeParser parser;
+  private final transient RangeParser parser;
+  private final boolean customParser;
 
   /** Creates a module with the default infinity style and a strict parser. */
   public GuavaRangeParserModule() {
-    this(InfinityStyle.SYMBOL, RangeParser.builder().build());
+    this(InfinityStyle.SYMBOL, null);
   }
 
-  private GuavaRangeParserModule(InfinityStyle infinityStyle, RangeParser parser) {
+  private GuavaRangeParserModule(InfinityStyle infinityStyle, RangeParser customParser) {
     this.infinityStyle = infinityStyle;
-    this.parser = parser;
+    this.customParser = customParser != null;
+    this.parser = this.customParser ? customParser : RangeParser.builder().build();
   }
 
   /**
@@ -81,19 +109,20 @@ public final class GuavaRangeParserModule extends JacksonModule {
 
   @Override
   public Version version() {
-    return Version.unknownVersion();
+    return VERSION;
   }
 
   @Override
   public void setupModule(SetupContext context) {
     RangeFormatter formatter = RangeFormatter.builder().infinityStyle(infinityStyle).build();
-    SimpleSerializers serializers = new SimpleSerializers();
-    serializers.addSerializer(RANGE_TYPE, new RangeSerializer(formatter));
-    context.addSerializers(serializers);
+    context.addSerializers(
+        new SimpleSerializers().addSerializer(RANGE_TYPE, new RangeSerializer(formatter)));
+    context.addKeySerializers(
+        new SimpleSerializers().addSerializer(RANGE_TYPE, new RangeKeySerializer(formatter)));
 
-    SimpleDeserializers deserializers = new SimpleDeserializers();
-    deserializers.addDeserializer(RANGE_TYPE, new RangeDeserializer(parser, null));
+    RangeDeserializers deserializers = new RangeDeserializers(parser);
     context.addDeserializers(deserializers);
+    context.addKeyDeserializers(deserializers);
   }
 
   /**
@@ -114,11 +143,44 @@ public final class GuavaRangeParserModule extends JacksonModule {
     return parser;
   }
 
+  private static Version loadVersion() {
+    Properties properties = new Properties();
+    try (InputStream in = GuavaRangeParserModule.class.getResourceAsStream("version.properties")) {
+      properties.load(in);
+    } catch (IOException e) {
+      throw new UncheckedIOException("Cannot read the module version", e);
+    }
+    return VersionUtil.parseVersion(properties.getProperty("version"), GROUP_ID, ARTIFACT_ID);
+  }
+
+  /**
+   * Replaces the module with its configuration when it is serialized. The parser is rebuilt on
+   * deserialization, which is only possible for the default one.
+   */
+  @Serial
+  private Object writeReplace() throws ObjectStreamException {
+    if (customParser) {
+      throw new NotSerializableException(
+          GuavaRangeParserModule.class.getName()
+              + " with a custom RangeParser; only a module using the default parser is"
+              + " serializable");
+    }
+    return new SerializedForm(infinityStyle);
+  }
+
+  private record SerializedForm(InfinityStyle infinityStyle) implements Serializable {
+
+    @Serial
+    private Object readResolve() {
+      return builder().infinityStyle(infinityStyle).build();
+    }
+  }
+
   /** Builder for creating configured {@link GuavaRangeParserModule} instances. */
   public static final class Builder {
 
     private InfinityStyle infinityStyle = InfinityStyle.SYMBOL;
-    private RangeParser parser = RangeParser.builder().build();
+    private RangeParser parser;
 
     private Builder() {}
 

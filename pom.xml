@@ -112,15 +112,6 @@
                 <scope>import</scope>
             </dependency>
 
-            <!-- Jackson 3 BOM - explicit so the build also resolves it against Spring Boot 3.5 -->
-            <dependency>
-                <groupId>tools.jackson</groupId>
-                <artifactId>jackson-bom</artifactId>
-                <version>${jackson3.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-
             <!-- Log4j BOM - override Spring Boot managed version to fix CVE-2026-34479, CVE-2026-34477 -->
             <dependency>
                 <groupId>org.apache.logging.log4j</groupId>
@@ -135,6 +126,17 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
                 <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Jackson 3 BOM - fallback for Spring Boot 3.5, which does not manage Jackson 3.
+                 Imported after spring-boot-dependencies on purpose: on Boot 4 the Jackson 3
+                 version that Boot manages wins, so the module is tested against it. -->
+            <dependency>
+                <groupId>tools.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson3.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
