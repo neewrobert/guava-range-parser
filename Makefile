@@ -5,7 +5,7 @@
 .PHONY: help build clean test coverage run-examples install \
         format format-check security pitest errorprone sortpom sortpom-check \
         benchmark benchmark-quick benchmark-save benchmark-compare \
-        version-get version-set release release-check
+        version-get version-set release release-check require-version
 
 # Default target
 help:
@@ -170,17 +170,29 @@ endif
 version-get:
 	@mvn help:evaluate -Dexpression=project.version -q -DforceStdout
 
-version-set:
-ifndef VERSION
-	$(error VERSION is not set. Usage: make version-set VERSION=x.y.z)
-endif
+# Fails fast when VERSION is missing or is not x.y.z, before any slow step runs.
+require-version:
+	@if ! echo "$(VERSION)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$'; then \
+		echo "❌ Error: VERSION must be set as x.y.z (got '$(VERSION)')"; \
+		echo "   Usage: make $(firstword $(MAKECMDGOALS)) VERSION=x.y.z"; \
+		exit 1; \
+	fi
+
+# Sets the version in the README install snippets: every <version> that
+# directly follows one of this project's artifactIds.
+define set-readme-version
+	@perl -0pi -e 's|(<artifactId>guava-range-parser-[a-z0-9-]+</artifactId>\s*<version>)[^<]+|$${1}$(VERSION)|g' README.md
+endef
+
+version-set: require-version
 	@echo "Setting version to $(VERSION)..."
 	@mvn versions:set -DnewVersion=$(VERSION) -DgenerateBackupPoms=false -q
+	$(set-readme-version)
 	@echo "Version updated successfully to $(VERSION)"
 	@echo ""
 	@echo "Next steps:"
-	@echo "  1. Review changes: git diff pom.xml */pom.xml"
-	@echo "  2. Commit: git add pom.xml */pom.xml && git commit -m 'chore: bump version to $(VERSION)'"
+	@echo "  1. Review changes: git diff pom.xml */pom.xml README.md"
+	@echo "  2. Commit: git add pom.xml */pom.xml README.md && git commit -m 'chore: bump version to $(VERSION)'"
 	@echo "  3. Tag: git tag v$(VERSION)"
 	@echo "  4. Push: git push origin main v$(VERSION)"
 	@echo ""
@@ -210,6 +222,11 @@ release-check:
 		exit 1; \
 	fi
 	@echo "✓ Up to date with origin/main"
+	@# Check formatting and POM order, which 'mvn verify' does not cover
+	@echo "Checking code formatting and POM order..."
+	@mvn com.spotify.fmt:fmt-maven-plugin:check -q
+	@mvn validate -Psortpom -q
+	@echo "✓ Code is formatted and POMs are sorted"
 	@# Run tests
 	@echo "Running tests..."
 	@mvn clean verify -q
@@ -217,21 +234,19 @@ release-check:
 	@echo ""
 	@echo "✅ Project is ready for release!"
 
-release: release-check
-ifndef VERSION
-	$(error VERSION is not set. Usage: make release VERSION=x.y.z)
-endif
+release: require-version release-check
 	@echo ""
 	@echo "🚀 Starting release process for version $(VERSION)..."
 	@echo ""
 	@# Set version
 	@echo "1/5 Setting version to $(VERSION)..."
 	@mvn versions:set -DnewVersion=$(VERSION) -DgenerateBackupPoms=false -q
-	@echo "    ✓ Version updated in all POMs"
+	$(set-readme-version)
+	@echo "    ✓ Version updated in all POMs and the README"
 	@# Stage changes
 	@echo "2/5 Staging changes..."
-	@git add pom.xml */pom.xml
-	@echo "    ✓ POM files staged"
+	@git add pom.xml */pom.xml README.md
+	@echo "    ✓ POM files and README staged"
 	@# Commit
 	@echo "3/5 Creating commit..."
 	@git commit -m "chore: bump version to $(VERSION)" --quiet
