@@ -3,9 +3,12 @@ package io.github.neewrobert.guavarangeparser.jackson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
@@ -528,6 +531,33 @@ class GuavaRangeParserModuleTest {
 
       Range<Integer> range = recovering.readValue("\"invalid\"", new TypeReference<>() {});
       assertThat(range).isEqualTo(Range.all());
+    }
+
+    @Test
+    void problemHandlerCanRecoverFromUnexpectedToken() throws JsonProcessingException {
+      ObjectMapper recovering =
+          new ObjectMapper()
+              .registerModule(new GuavaRangeParserModule())
+              .addHandler(
+                  new DeserializationProblemHandler() {
+                    @Override
+                    public Object handleUnexpectedToken(
+                        DeserializationContext ctxt,
+                        JavaType targetType,
+                        JsonToken t,
+                        JsonParser p,
+                        String failureMsg) {
+                      return Range.all();
+                    }
+                  });
+
+      Range<Integer> range = recovering.readValue("123", new TypeReference<>() {});
+      assertThat(range).isEqualTo(Range.all());
+    }
+
+    @Test
+    void serializerReportsRangeAsHandledType() {
+      assertThat(new RangeSerializer(InfinityStyle.SYMBOL).handledType()).isEqualTo(Range.class);
     }
 
     @Test

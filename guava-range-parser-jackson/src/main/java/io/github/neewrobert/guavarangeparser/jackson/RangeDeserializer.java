@@ -2,11 +2,9 @@ package io.github.neewrobert.guavarangeparser.jackson;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.databind.BeanProperty;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.deser.ContextualDeserializer;
 import com.google.common.collect.Range;
 import io.github.neewrobert.guavarangeparser.core.RangeParseException;
 import io.github.neewrobert.guavarangeparser.core.RangeParser;
@@ -15,11 +13,13 @@ import java.io.IOException;
 /**
  * Jackson deserializer for Guava Range objects.
  *
- * <p>Deserializes Range objects from string notation (e.g., "[0..100)", "(-∞..+∞)").
+ * <p>Deserializes Range objects from string notation (e.g., "[0..100)", "(-∞..+∞)"). The element
+ * type comes from the declared type, such as {@code Range<Integer>}, that {@link
+ * RangeDeserializers} builds the deserializer for.
  *
  * <p>For JSON object format deserialization, use Jackson's {@code jackson-datatype-guava} module.
  */
-class RangeDeserializer extends JsonDeserializer<Range<?>> implements ContextualDeserializer {
+class RangeDeserializer extends JsonDeserializer<Range<?>> {
 
   private final JavaType elementType;
   private final RangeParser parser;
@@ -27,15 +27,6 @@ class RangeDeserializer extends JsonDeserializer<Range<?>> implements Contextual
   RangeDeserializer(JavaType elementType, RangeParser parser) {
     this.elementType = elementType;
     this.parser = parser;
-  }
-
-  @Override
-  public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) {
-    JavaType type = ctxt.getContextualType();
-    if (type != null && type.containedTypeCount() > 0) {
-      return new RangeDeserializer(type.containedType(0), parser);
-    }
-    return this;
   }
 
   @Override
