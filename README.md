@@ -230,6 +230,20 @@ GuavaRangeParserModule module = GuavaRangeParserModule.builder()
     .build();
 ```
 
+To read lenient notation or ranges of your own types from JSON, give the module a configured
+parser. By default it uses a strict parser with the built-in types.
+
+```java
+RangeParser parser = RangeParser.builder()
+    .lenient(true)
+    .registerType(Money.class, Money::parse)
+    .build();
+
+GuavaRangeParserModule module = GuavaRangeParserModule.builder()
+    .parser(parser)
+    .build();
+```
+
 ### Lenient Parsing
 
 Enable lenient mode to accept variations:

@@ -3,13 +3,22 @@ package io.github.neewrobert.guavarangeparser.jackson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.google.common.collect.Range;
 import io.github.neewrobert.guavarangeparser.core.InfinityStyle;
+import io.github.neewrobert.guavarangeparser.core.RangeParseException;
+import io.github.neewrobert.guavarangeparser.core.RangeParser;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Nested;
@@ -31,6 +40,26 @@ class GuavaRangeParserModuleTest {
       GuavaRangeParserModule module =
           GuavaRangeParserModule.builder().infinityStyle(InfinityStyle.WORD_FULL).build();
       assertThat(module.getInfinityStyle()).isEqualTo(InfinityStyle.WORD_FULL);
+    }
+
+    @Test
+    void defaultModuleHasParser() {
+      GuavaRangeParserModule module = new GuavaRangeParserModule();
+      assertThat(module.getParser()).isNotNull();
+    }
+
+    @Test
+    void builderConfiguresParser() {
+      RangeParser parser = RangeParser.builder().lenient(true).build();
+      GuavaRangeParserModule module = GuavaRangeParserModule.builder().parser(parser).build();
+      assertThat(module.getParser()).isSameAs(parser);
+    }
+
+    @Test
+    void builderRejectsNullParser() {
+      assertThatThrownBy(() -> GuavaRangeParserModule.builder().parser(null))
+          .isInstanceOf(NullPointerException.class)
+          .hasMessage("parser must not be null");
     }
 
     @Test
@@ -288,6 +317,95 @@ class GuavaRangeParserModuleTest {
   }
 
   @Nested
+  class ConfiguredParser {
+
+    @Test
+    void defaultModuleRejectsBracketLessNotation() {
+      ObjectMapper mapper = new ObjectMapper().registerModule(new GuavaRangeParserModule());
+      assertThatThrownBy(
+              () -> mapper.readValue("\"0..100\"", new TypeReference<Range<Integer>>() {}))
+          .isInstanceOf(InvalidFormatException.class);
+    }
+
+    @Test
+    void lenientParserAcceptsBracketLessNotation() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(RangeParser.builder().lenient(true).build());
+      Range<Integer> range = mapper.readValue("\"0..100\"", new TypeReference<>() {});
+      assertThat(range).isEqualTo(Range.closedOpen(0, 100));
+    }
+
+    @Test
+    void lenientParserAppliesToPojoFields() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(RangeParser.builder().lenient(true).build());
+      Stock stock = mapper.readValue("{\"quantity\":\"0..100\"}", Stock.class);
+      assertThat(stock.quantity()).isEqualTo(Range.closedOpen(0, 100));
+    }
+
+    @Test
+    void defaultModuleRejectsUnregisteredType() {
+      ObjectMapper mapper = new ObjectMapper().registerModule(new GuavaRangeParserModule());
+      assertThatThrownBy(
+              () -> mapper.readValue("\"[v1..v3]\"", new TypeReference<Range<Version>>() {}))
+          .isInstanceOf(InvalidFormatException.class)
+          .hasMessageContaining("No type adapter registered for");
+    }
+
+    @Test
+    void customTypeAdapterIsUsed() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(versionParser());
+      Range<Version> range = mapper.readValue("\"[v1..v3]\"", new TypeReference<>() {});
+      assertThat(range).isEqualTo(Range.closed(new Version(1), new Version(3)));
+    }
+
+    @Test
+    void customTypeAdapterAppliesToPojoFields() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(versionParser());
+      Release release = mapper.readValue("{\"supported\":\"[v2..+∞)\"}", Release.class);
+      assertThat(release.supported()).isEqualTo(Range.atLeast(new Version(2)));
+    }
+
+    @Test
+    void customTypeRoundTrips() throws JsonProcessingException {
+      ObjectMapper mapper = mapperWith(versionParser());
+      Range<Version> original = Range.closedOpen(new Version(1), new Version(4));
+      String json = mapper.writeValueAsString(original);
+      Range<Version> deserialized = mapper.readValue(json, new TypeReference<>() {});
+      assertThat(json).isEqualTo("\"[v1..v4)\"");
+      assertThat(deserialized).isEqualTo(original);
+    }
+
+    private static ObjectMapper mapperWith(RangeParser parser) {
+      return new ObjectMapper()
+          .registerModule(GuavaRangeParserModule.builder().parser(parser).build());
+    }
+
+    private static RangeParser versionParser() {
+      return RangeParser.builder().registerType(Version.class, Version::parse).build();
+    }
+
+    record Version(int major) implements Comparable<Version> {
+
+      static Version parse(String value) {
+        return new Version(Integer.parseInt(value.substring(1)));
+      }
+
+      @Override
+      public int compareTo(Version other) {
+        return Integer.compare(major, other.major);
+      }
+
+      @Override
+      public String toString() {
+        return "v" + major;
+      }
+    }
+
+    record Stock(Range<Integer> quantity) {}
+
+    record Release(Range<Version> supported) {}
+  }
+
+  @Nested
   class RoundTrip {
 
     private final ObjectMapper mapper =
@@ -360,6 +478,125 @@ class GuavaRangeParserModuleTest {
           """;
       assertThatThrownBy(() -> mapper.readValue(json, new TypeReference<Range<Integer>>() {}))
           .isInstanceOf(MismatchedInputException.class);
+    }
+
+    @Test
+    void invalidNotationKeepsParseFailureAsCause() {
+      assertThatThrownBy(
+              () -> mapper.readValue("\"invalid\"", new TypeReference<Range<Integer>>() {}))
+          .isInstanceOf(InvalidFormatException.class)
+          .hasMessageContaining("Invalid range format")
+          .cause()
+          .isInstanceOf(RangeParseException.class);
+    }
+
+    @Test
+    void failingTypeAdapterIsReachableFromTheFailure() {
+      RangeParser parser =
+          RangeParser.builder()
+              .registerType(
+                  Label.class,
+                  value -> {
+                    throw new IllegalStateException("adapter failed on " + value);
+                  })
+              .build();
+      ObjectMapper adapterMapper =
+          new ObjectMapper()
+              .registerModule(GuavaRangeParserModule.builder().parser(parser).build());
+
+      assertThatThrownBy(
+              () -> adapterMapper.readValue("\"[a..b]\"", new TypeReference<Range<Label>>() {}))
+          .isInstanceOf(InvalidFormatException.class)
+          .rootCause()
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("adapter failed on a");
+    }
+
+    @Test
+    void problemHandlerCanStillRecover() throws JsonProcessingException {
+      ObjectMapper recovering =
+          new ObjectMapper()
+              .registerModule(new GuavaRangeParserModule())
+              .addHandler(
+                  new DeserializationProblemHandler() {
+                    @Override
+                    public Object handleWeirdStringValue(
+                        DeserializationContext ctxt,
+                        Class<?> targetType,
+                        String valueToConvert,
+                        String failureMsg) {
+                      return Range.all();
+                    }
+                  });
+
+      Range<Integer> range = recovering.readValue("\"invalid\"", new TypeReference<>() {});
+      assertThat(range).isEqualTo(Range.all());
+    }
+
+    @Test
+    void problemHandlerCanRecoverFromUnexpectedToken() throws JsonProcessingException {
+      ObjectMapper recovering =
+          new ObjectMapper()
+              .registerModule(new GuavaRangeParserModule())
+              .addHandler(
+                  new DeserializationProblemHandler() {
+                    @Override
+                    public Object handleUnexpectedToken(
+                        DeserializationContext ctxt,
+                        JavaType targetType,
+                        JsonToken t,
+                        JsonParser p,
+                        String failureMsg) {
+                      return Range.all();
+                    }
+                  });
+
+      Range<Integer> range = recovering.readValue("123", new TypeReference<>() {});
+      assertThat(range).isEqualTo(Range.all());
+    }
+
+    @Test
+    void serializerReportsRangeAsHandledType() {
+      assertThat(new RangeSerializer(InfinityStyle.SYMBOL).handledType()).isEqualTo(Range.class);
+    }
+
+    @Test
+    void problemHandlerFailureKeepsItsCauseAndSuppressesTheParseFailure() {
+      IllegalStateException handlerCause = new IllegalStateException("handler cause");
+      ObjectMapper failing =
+          new ObjectMapper()
+              .registerModule(new GuavaRangeParserModule())
+              .addHandler(
+                  new DeserializationProblemHandler() {
+                    @Override
+                    public Object handleWeirdStringValue(
+                        DeserializationContext ctxt,
+                        Class<?> targetType,
+                        String valueToConvert,
+                        String failureMsg)
+                        throws IOException {
+                      throw JsonMappingException.from(ctxt.getParser(), "rejected", handlerCause);
+                    }
+                  });
+
+      assertThatThrownBy(
+              () -> failing.readValue("\"invalid\"", new TypeReference<Range<Integer>>() {}))
+          .isInstanceOf(JsonMappingException.class)
+          .hasMessageContaining("rejected")
+          .hasCause(handlerCause)
+          .satisfies(
+              failure ->
+                  assertThat(failure.getSuppressed())
+                      .singleElement()
+                      .isInstanceOf(RangeParseException.class));
+    }
+
+    record Label(String text) implements Comparable<Label> {
+
+      @Override
+      public int compareTo(Label other) {
+        return text.compareTo(other.text);
+      }
     }
   }
 

@@ -2,11 +2,9 @@ package io.github.neewrobert.guavarangeparser.jackson;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.databind.BeanProperty;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.deser.ContextualDeserializer;
 import com.google.common.collect.Range;
 import io.github.neewrobert.guavarangeparser.core.RangeParseException;
 import io.github.neewrobert.guavarangeparser.core.RangeParser;
@@ -15,26 +13,20 @@ import java.io.IOException;
 /**
  * Jackson deserializer for Guava Range objects.
  *
- * <p>Deserializes Range objects from string notation (e.g., "[0..100)", "(-∞..+∞)").
+ * <p>Deserializes Range objects from string notation (e.g., "[0..100)", "(-∞..+∞)"). The element
+ * type comes from the declared type, such as {@code Range<Integer>}, that {@link
+ * RangeDeserializers} builds the deserializer for.
  *
  * <p>For JSON object format deserialization, use Jackson's {@code jackson-datatype-guava} module.
  */
-class RangeDeserializer extends JsonDeserializer<Range<?>> implements ContextualDeserializer {
+class RangeDeserializer extends JsonDeserializer<Range<?>> {
 
   private final JavaType elementType;
-  private static final RangeParser PARSER = RangeParser.builder().build();
+  private final RangeParser parser;
 
-  RangeDeserializer(JavaType elementType) {
+  RangeDeserializer(JavaType elementType, RangeParser parser) {
     this.elementType = elementType;
-  }
-
-  @Override
-  public JsonDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) {
-    JavaType type = ctxt.getContextualType();
-    if (type != null && type.containedTypeCount() > 0) {
-      return new RangeDeserializer(type.containedType(0));
-    }
-    return this;
+    this.parser = parser;
   }
 
   @Override
@@ -55,9 +47,29 @@ class RangeDeserializer extends JsonDeserializer<Range<?>> implements Contextual
     Class<T> rawClass = (Class<T>) elementType.getRawClass();
 
     try {
-      return PARSER.parseRange(notation, rawClass);
+      return parser.parseRange(notation, rawClass);
     } catch (RangeParseException e) {
-      return (Range<T>) ctxt.handleWeirdStringValue(Range.class, notation, e.getMessage());
+      return (Range<T>) handleInvalidNotation(ctxt, notation, e);
+    }
+  }
+
+  /**
+   * Reports invalid notation through Jackson, so problem handlers can still recover, and keeps the
+   * parse failure reachable from the exception Jackson raises. It becomes the cause, or a
+   * suppressed exception when that exception cannot take a new cause.
+   */
+  private static Object handleInvalidNotation(
+      DeserializationContext ctxt, String notation, RangeParseException parseFailure)
+      throws IOException {
+    try {
+      return ctxt.handleWeirdStringValue(Range.class, notation, "%s", parseFailure.getMessage());
+    } catch (IOException e) {
+      try {
+        e.initCause(parseFailure);
+      } catch (IllegalStateException causeAlreadySet) {
+        e.addSuppressed(parseFailure);
+      }
+      throw e;
     }
   }
 }

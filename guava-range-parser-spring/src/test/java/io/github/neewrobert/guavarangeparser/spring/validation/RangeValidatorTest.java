@@ -34,6 +34,13 @@ class RangeValidatorTest {
 
       assertThat(violations).isEmpty();
     }
+
+    @Test
+    void nullRangeIsValidWhenEveryCheckIsEnabled() {
+      Set<ConstraintViolation<StrictBean>> violations = validator.validate(new StrictBean());
+
+      assertThat(violations).isEmpty();
+    }
   }
 
   @Nested
@@ -170,6 +177,11 @@ class RangeValidatorTest {
 
   static class TestBean {
     @ValidRange Range<Integer> simpleRange;
+  }
+
+  static class StrictBean {
+    @ValidRange(notEmpty = true, requireLowerBound = true, requireUpperBound = true)
+    Range<Integer> range;
   }
 
   static class NotEmptyBean {
