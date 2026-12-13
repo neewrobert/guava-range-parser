@@ -1,11 +1,15 @@
 package io.github.neewrobert.guavarangeparser.jackson3;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.common.collect.Range;
 import io.github.neewrobert.guavarangeparser.core.InfinityStyle;
 import io.github.neewrobert.guavarangeparser.core.RangeParser;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -78,6 +82,26 @@ class GuavaRangeParserModuleTest {
       assertThat(version.getGroupId()).isEqualTo("io.github.neewrobert");
       assertThat(version.getArtifactId()).isEqualTo("guava-range-parser-jackson3");
       assertThat(version.toString()).matches("\\d+\\.\\d+\\.\\d+.*");
+      // An unfiltered ${project.version} placeholder would parse as 0.0.0
+      assertThat(version.toString()).isNotEqualTo("0.0.0");
+    }
+
+    @Test
+    void versionIsUnknownWhenResourceIsMissing() {
+      assertThat(GuavaRangeParserModule.readVersion(null).isUnknownVersion()).isTrue();
+    }
+
+    @Test
+    void versionIsUnknownWhenResourceIsUnreadable() throws IOException {
+      InputStream unreadable = InputStream.nullInputStream();
+      unreadable.close(); // reading a closed stream throws IOException
+      assertThat(GuavaRangeParserModule.readVersion(unreadable).isUnknownVersion()).isTrue();
+    }
+
+    @Test
+    void versionIsReadFromResource() {
+      InputStream resource = new ByteArrayInputStream("version=1.2.3".getBytes(UTF_8));
+      assertThat(GuavaRangeParserModule.readVersion(resource).toString()).isEqualTo("1.2.3");
     }
   }
 

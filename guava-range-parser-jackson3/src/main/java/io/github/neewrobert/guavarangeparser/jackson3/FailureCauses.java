@@ -8,16 +8,20 @@ final class FailureCauses {
   private FailureCauses() {}
 
   /**
-   * Sets {@code cause} as the cause of {@code failure}, unless it already has one.
+   * Sets {@code cause} as the cause of {@code failure}. An exception that already has a cause, or
+   * that was created with an explicit {@code null} one, cannot take a new cause; {@code cause} is
+   * then added as a suppressed exception instead.
    *
    * @param failure the exception raised by Jackson
    * @param cause the failure that led to it
    * @return {@code failure}
    */
   static JacksonException attach(JacksonException failure, Throwable cause) {
-    if (failure.getCause() == null) {
-      failure.withCause(cause);
+    try {
+      return failure.withCause(cause);
+    } catch (IllegalStateException causeAlreadySet) {
+      failure.addSuppressed(cause);
+      return failure;
     }
-    return failure;
   }
 }

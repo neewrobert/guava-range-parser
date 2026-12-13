@@ -41,13 +41,7 @@ jobs:
       - name: Cache Maven repository
         uses: actions/cache@v6
         with:
-          # Leave out this project's own artifacts, which the compat jobs
-          # install, so a restored cache never supplies a stale build of them,
-          # and the NVD database, which the security scan caches on its own.
-          path: |
-            ~/.m2/repository
-            !~/.m2/repository/io/github/neewrobert
-            !~/.m2/repository/org/owasp/dependency-check-data
+          path: ~/.m2/repository
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             maven-${{ github.job }}-
@@ -84,13 +78,7 @@ jobs:
       - name: Cache Maven repository
         uses: actions/cache@v6
         with:
-          # Leave out this project's own artifacts, which the compat jobs
-          # install, so a restored cache never supplies a stale build of them,
-          # and the NVD database, which the security scan caches on its own.
-          path: |
-            ~/.m2/repository
-            !~/.m2/repository/io/github/neewrobert
-            !~/.m2/repository/org/owasp/dependency-check-data
+          path: ~/.m2/repository
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             maven-${{ github.job }}-
@@ -122,13 +110,7 @@ jobs:
       - name: Cache Maven repository
         uses: actions/cache@v6
         with:
-          # Leave out this project's own artifacts, which the compat jobs
-          # install, so a restored cache never supplies a stale build of them,
-          # and the NVD database, which the security scan caches on its own.
-          path: |
-            ~/.m2/repository
-            !~/.m2/repository/io/github/neewrobert
-            !~/.m2/repository/org/owasp/dependency-check-data
+          path: ~/.m2/repository
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             maven-${{ github.job }}-
@@ -174,15 +156,11 @@ jobs:
       - name: Cache Maven repository
         uses: actions/cache@v6
         with:
-          # Leave out this project's own artifacts, which the compat jobs
-          # install, so a restored cache never supplies a stale build of them,
-          # and the NVD database, which the security scan caches on its own.
-          path: |
-            ~/.m2/repository
-            !~/.m2/repository/io/github/neewrobert
-            !~/.m2/repository/org/owasp/dependency-check-data
-          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          path: ~/.m2/repository
+          # One cache per matrix leg: each resolves a different version
+          key: maven-${{ github.job }}-${{ matrix.spring-boot }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
+            maven-${{ github.job }}-${{ matrix.spring-boot }}-
             maven-${{ github.job }}-
             maven-
 
@@ -209,13 +187,7 @@ jobs:
       - name: Cache Maven repository
         uses: actions/cache@v6
         with:
-          # Leave out this project's own artifacts, which the compat jobs
-          # install, so a restored cache never supplies a stale build of them,
-          # and the NVD database, which the security scan caches on its own.
-          path: |
-            ~/.m2/repository
-            !~/.m2/repository/io/github/neewrobert
-            !~/.m2/repository/org/owasp/dependency-check-data
+          path: ~/.m2/repository
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             maven-${{ github.job }}-
@@ -236,6 +208,12 @@ jobs:
 
       - name: Run that bytecode against the oldest supported Boot
         run: mvn -B surefire:test -Dspring-boot.version=3.5.16 -pl guava-range-parser-spring
+
+      # This job installs the project's own artifacts. Remove them before the
+      # cache is saved, so a restored cache never supplies a stale build.
+      - name: Remove installed project artifacts from the cache
+        if: always()
+        run: rm -rf ~/.m2/repository/io/github/neewrobert
 
   jackson3-compat:
     name: Jackson 3 Compat (${{ matrix.jackson3 }})
@@ -263,15 +241,11 @@ jobs:
       - name: Cache Maven repository
         uses: actions/cache@v6
         with:
-          # Leave out this project's own artifacts, which the compat jobs
-          # install, so a restored cache never supplies a stale build of them,
-          # and the NVD database, which the security scan caches on its own.
-          path: |
-            ~/.m2/repository
-            !~/.m2/repository/io/github/neewrobert
-            !~/.m2/repository/org/owasp/dependency-check-data
-          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          path: ~/.m2/repository
+          # One cache per matrix leg: each resolves a different version
+          key: maven-${{ github.job }}-${{ matrix.jackson3 }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
+            maven-${{ github.job }}-${{ matrix.jackson3 }}-
             maven-${{ github.job }}-
             maven-
 
@@ -288,6 +262,12 @@ jobs:
 
       - name: Run that bytecode against Jackson ${{ matrix.jackson3 }}
         run: mvn -B surefire:test -Dspring-boot.version=3.5.16 -Djackson3.version=${{ matrix.jackson3 }} -pl guava-range-parser-jackson3
+
+      # This job installs the project's own artifacts. Remove them before the
+      # cache is saved, so a restored cache never supplies a stale build.
+      - name: Remove installed project artifacts from the cache
+        if: always()
+        run: rm -rf ~/.m2/repository/io/github/neewrobert
 
   security-scan:
     name: Security Scan
@@ -318,13 +298,7 @@ jobs:
       - name: Cache Maven repository
         uses: actions/cache@v6
         with:
-          # Leave out this project's own artifacts, which the compat jobs
-          # install, so a restored cache never supplies a stale build of them,
-          # and the NVD database, which the security scan caches on its own.
-          path: |
-            ~/.m2/repository
-            !~/.m2/repository/io/github/neewrobert
-            !~/.m2/repository/org/owasp/dependency-check-data
+          path: ~/.m2/repository
           key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             maven-${{ github.job }}-

@@ -27,6 +27,7 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.DefaultTyping;
 import tools.jackson.databind.DeserializationConfig;
 import tools.jackson.databind.DeserializationContext;
@@ -294,6 +295,49 @@ class RangeJacksonFeaturesTest {
     }
 
     @Test
+    void stringCoercionRulesDoNotApplyToNotation() {
+      for (CoercionAction action :
+          List.of(CoercionAction.Fail, CoercionAction.AsNull, CoercionAction.AsEmpty)) {
+        JsonMapper mapper =
+            builderWithModule()
+                .withCoercionConfigDefaults(
+                    config -> config.setCoercion(CoercionInputShape.String, action))
+                .build();
+        assertThat(mapper.readValue("\"[1..2]\"", INT_RANGE))
+            .as("String coercion %s", action)
+            .isEqualTo(Range.closed(1, 2));
+      }
+    }
+
+    @Test
+    void emptyStringGoesToTheParserWhenCoercionSaysTryConvert() {
+      JsonMapper mapper =
+          builderWithModule()
+              .withCoercionConfig(
+                  Range.class,
+                  config ->
+                      config.setCoercion(CoercionInputShape.EmptyString, CoercionAction.TryConvert))
+              .build();
+      assertThatThrownBy(() -> mapper.readValue("{\"range\":\"\"}", Holder.class))
+          .isInstanceOf(InvalidFormatException.class)
+          .hasMessageContaining("Range string cannot be empty");
+    }
+
+    @Test
+    void blankStringBecomesNullWhenBlankIsAcceptedAsEmpty() {
+      JsonMapper mapper =
+          builderWithModule()
+              .withCoercionConfig(
+                  Range.class,
+                  config ->
+                      config
+                          .setAcceptBlankAsEmpty(true)
+                          .setCoercion(CoercionInputShape.EmptyString, CoercionAction.AsNull))
+              .build();
+      assertThat(mapper.readValue("{\"range\":\"  \"}", Holder.class).range()).isNull();
+    }
+
+    @Test
     void coercionSettingsDoNotAffectValidNotation() {
       JsonMapper mapper =
           builderWithModule()
@@ -301,6 +345,34 @@ class RangeJacksonFeaturesTest {
               .build();
       assertThat(mapper.readValue("{\"range\":\"[1..2]\"}", Holder.class).range())
           .isEqualTo(Range.closed(1, 2));
+    }
+  }
+
+  @Nested
+  class Arrays {
+
+    @Test
+    void arrayIsRejectedByDefault() {
+      JsonMapper mapper = builderWithModule().build();
+      assertThatThrownBy(() -> mapper.readValue("{\"range\":[\"[1..2]\"]}", Holder.class))
+          .isInstanceOf(MismatchedInputException.class);
+    }
+
+    @Test
+    void singleValueArrayIsUnwrappedWhenFeatureIsEnabled() {
+      JsonMapper mapper =
+          builderWithModule().enable(DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS).build();
+      assertThat(mapper.readValue("{\"range\":[\"[1..2]\"]}", Holder.class).range())
+          .isEqualTo(Range.closed(1, 2));
+    }
+
+    @Test
+    void emptyArrayBecomesNullWhenFeatureIsEnabled() {
+      JsonMapper mapper =
+          builderWithModule()
+              .enable(DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT)
+              .build();
+      assertThat(mapper.readValue("{\"range\":[]}", Holder.class).range()).isNull();
     }
   }
 
@@ -408,14 +480,24 @@ class RangeJacksonFeaturesTest {
     }
 
     @Test
-    void attachKeepsExistingCause() {
+    void attachKeepsExistingCauseAndSuppressesTheNewOne() {
       IllegalStateException original = new IllegalStateException("original");
       JacksonException failure =
           InvalidFormatException.from(null, "bad", "x", Range.class).withCause(original);
 
-      assertThat(FailureCauses.attach(failure, new IllegalStateException("other")))
-          .isSameAs(failure)
-          .hasCause(original);
+      IllegalStateException other = new IllegalStateException("other");
+
+      assertThat(FailureCauses.attach(failure, other)).isSameAs(failure).hasCause(original);
+      assertThat(failure.getSuppressed()).containsExactly(other);
+    }
+
+    @Test
+    void attachSuppressesCauseWhenFailureCannotTakeOne() {
+      JacksonException failure = DatabindException.from((JsonParser) null, "no", (Throwable) null);
+      IllegalStateException cause = new IllegalStateException("cause");
+
+      assertThat(FailureCauses.attach(failure, cause)).isSameAs(failure).hasNoCause();
+      assertThat(failure.getSuppressed()).containsExactly(cause);
     }
 
     record Label(String text) implements Comparable<Label> {

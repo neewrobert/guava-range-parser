@@ -20,7 +20,8 @@ import tools.jackson.databind.deser.std.StdDeserializer;
  *
  * <p>Empty and blank strings follow the mapper's coercion configuration: they are an error by
  * default and become {@code null} when coercion allows it, for example with {@code
- * DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT}.
+ * DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT}. Arrays follow the mapper's array
+ * settings, such as {@code DeserializationFeature.UNWRAP_SINGLE_VALUE_ARRAYS}.
  */
 final class RangeDeserializer extends StdDeserializer<Range<?>> {
 
@@ -39,12 +40,15 @@ final class RangeDeserializer extends StdDeserializer<Range<?>> {
 
   @Override
   public Range<?> deserialize(JsonParser p, DeserializationContext ctxt) throws JacksonException {
+    if (p.hasToken(JsonToken.START_ARRAY)) {
+      // Honors UNWRAP_SINGLE_VALUE_ARRAYS and the empty-array coercion settings
+      return _deserializeFromArray(p, ctxt);
+    }
     if (!p.hasToken(JsonToken.VALUE_STRING)) {
       return (Range<?>) ctxt.handleUnexpectedToken(getValueType(ctxt), p);
     }
     String notation = p.getString();
-    CoercionAction coercion = _checkFromStringCoercion(ctxt, notation);
-    if (coercion == CoercionAction.AsNull || coercion == CoercionAction.AsEmpty) {
+    if (notation.trim().isEmpty() && isCoercedToNull(ctxt, notation)) {
       return null;
     }
     try {
@@ -52,6 +56,15 @@ final class RangeDeserializer extends StdDeserializer<Range<?>> {
     } catch (RangeParseException e) {
       return handleInvalidNotation(ctxt, notation, e);
     }
+  }
+
+  /**
+   * Asks the coercion configuration what an empty or blank string means. Only those are checked: a
+   * string is the natural shape of a range, so other notation is never a coercion.
+   */
+  private boolean isCoercedToNull(DeserializationContext ctxt, String blank) {
+    CoercionAction coercion = _checkFromStringCoercion(ctxt, blank);
+    return coercion == CoercionAction.AsNull || coercion == CoercionAction.AsEmpty;
   }
 
   /**

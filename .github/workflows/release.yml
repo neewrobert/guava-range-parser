@@ -10,6 +10,13 @@ on:
         description: 'Release version (e.g., 1.0.0)'
         required: true
 
+env:
+  # Maven Central rate limits shared CI runners (HTTP 429). Retry those
+  # responses more often and back off longer than the defaults (3 tries, 5 s).
+  MAVEN_ARGS: >-
+    -Daether.connector.http.retryHandler.count=10
+    -Daether.connector.http.retryHandler.interval=10000
+
 jobs:
   release:
     name: Release

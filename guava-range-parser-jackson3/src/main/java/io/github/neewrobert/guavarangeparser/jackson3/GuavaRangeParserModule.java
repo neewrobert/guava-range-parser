@@ -14,7 +14,6 @@ import java.io.ObjectInputStream;
 import java.io.ObjectStreamException;
 import java.io.Serial;
 import java.io.Serializable;
-import java.io.UncheckedIOException;
 import java.util.Properties;
 import tools.jackson.core.Version;
 import tools.jackson.core.util.VersionUtil;
@@ -75,7 +74,8 @@ public final class GuavaRangeParserModule extends JacksonModule implements Seria
   private static final String MODULE_NAME = "guava-range-parser";
   private static final String GROUP_ID = "io.github.neewrobert";
   private static final String ARTIFACT_ID = "guava-range-parser-jackson3";
-  private static final Version VERSION = loadVersion();
+  private static final Version VERSION =
+      readVersion(GuavaRangeParserModule.class.getResourceAsStream("version.properties"));
 
   @SuppressWarnings("unchecked")
   private static final Class<Range<?>> RANGE_TYPE = (Class<Range<?>>) (Class<?>) Range.class;
@@ -145,12 +145,23 @@ public final class GuavaRangeParserModule extends JacksonModule implements Seria
     return parser;
   }
 
-  private static Version loadVersion() {
+  /**
+   * Reads the module version from its properties resource. The version is informational, so a
+   * resource that is missing or unreadable, for example after the jar was repackaged, gives the
+   * unknown version instead of failing to load the module.
+   *
+   * @param resource the properties resource, or {@code null} if it is missing
+   * @return the version, or the unknown version if it cannot be read
+   */
+  static Version readVersion(InputStream resource) {
+    if (resource == null) {
+      return Version.unknownVersion();
+    }
     Properties properties = new Properties();
-    try (InputStream in = GuavaRangeParserModule.class.getResourceAsStream("version.properties")) {
-      properties.load(in);
+    try (resource) {
+      properties.load(resource);
     } catch (IOException e) {
-      throw new UncheckedIOException("Cannot read the module version", e);
+      return Version.unknownVersion();
     }
     return VersionUtil.parseVersion(properties.getProperty("version"), GROUP_ID, ARTIFACT_ID);
   }
