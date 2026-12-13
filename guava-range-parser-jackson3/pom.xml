@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>io.github.neewrobert</groupId>
+        <artifactId>guava-range-parser-parent</artifactId>
+        <version>0.3.8</version>
+    </parent>
+
+    <artifactId>guava-range-parser-jackson3</artifactId>
+
+    <name>Guava Range Parser :: Jackson 3</name>
+    <description>Jackson 3 module for Guava Range string notation serialization/deserialization</description>
+
+    <dependencies>
+
+        <!-- Guava (transitive from core, but explicit for clarity) -->
+        <dependency>
+            <groupId>com.google.guava</groupId>
+            <artifactId>guava</artifactId>
+        </dependency>
+        <!-- Project modules -->
+        <dependency>
+            <groupId>io.github.neewrobert</groupId>
+            <artifactId>guava-range-parser-core</artifactId>
+        </dependency>
+
+        <!-- Jackson 3 -->
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Test dependencies -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <resources>
+            <!-- Filtered so version.properties carries the artifact version the module reports -->
+            <resource>
+                <filtering>true</filtering>
+                <directory>src/main/resources</directory>
+            </resource>
+        </resources>
+    </build>
+</project>

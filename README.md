@@ -11,7 +11,7 @@ Guava's `Range` class is powerful but lacks a built-in way to parse string notat
 
 - **String notation parsing**: Parse `[0..100)`, `(-∞..+∞)`, etc. into Range objects
 - **Formatting**: Convert Range objects back to string notation
-- **Jackson integration**: Serialize/deserialize Range as string notation in JSON
+- **Jackson integration**: Serialize/deserialize Range as string notation in JSON, for Jackson 2 and Jackson 3
 - **Spring Boot integration**: Auto-configured converters for configuration properties
 
 ## Installation
@@ -23,21 +23,28 @@ Guava's `Range` class is powerful but lacks a built-in way to parse string notat
 <dependency>
     <groupId>io.github.neewrobert</groupId>
     <artifactId>guava-range-parser-core</artifactId>
-    <version>0.2.0</version>
+    <version>0.4.0</version>
 </dependency>
 
-<!-- Jackson module (optional) -->
+<!-- Jackson 2 module (optional) -->
 <dependency>
     <groupId>io.github.neewrobert</groupId>
     <artifactId>guava-range-parser-jackson</artifactId>
-    <version>0.2.0</version>
+    <version>0.4.0</version>
+</dependency>
+
+<!-- Jackson 3 module (optional, the one to use on Spring Boot 4) -->
+<dependency>
+    <groupId>io.github.neewrobert</groupId>
+    <artifactId>guava-range-parser-jackson3</artifactId>
+    <version>0.4.0</version>
 </dependency>
 
 <!-- Spring Boot module (optional) -->
 <dependency>
     <groupId>io.github.neewrobert</groupId>
     <artifactId>guava-range-parser-spring</artifactId>
-    <version>0.2.0</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 
@@ -49,7 +56,7 @@ Guava's `Range` class is powerful but lacks a built-in way to parse string notat
         <dependency>
             <groupId>io.github.neewrobert</groupId>
             <artifactId>guava-range-parser-bom</artifactId>
-            <version>0.2.0</version>
+            <version>0.4.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -112,6 +119,40 @@ String json = mapper.writeValueAsString(Range.closedOpen(0, 100));
 > **Note:** This module uses compact string notation (`"[0..100)"`). For JSON object format
 > (`{"lowerEndpoint":0,"upperEndpoint":100,...}`), use Jackson's
 > [jackson-datatype-guava](https://github.com/FasterXML/jackson-datatypes-collections) module instead.
+
+#### Jackson 3
+
+Spring Boot 4 auto-configures Jackson 3 (`tools.jackson`). Use the `guava-range-parser-jackson3`
+module there. It has the same notation and options as the Jackson 2 module, in the
+`io.github.neewrobert.guavarangeparser.jackson3` package:
+
+```java
+import io.github.neewrobert.guavarangeparser.jackson3.GuavaRangeParserModule;
+
+JsonMapper mapper = JsonMapper.builder()
+    .addModule(new GuavaRangeParserModule())
+    .build();
+```
+
+In a Spring Boot 4 application, declare the module as a bean and Boot registers it with the
+auto-configured `JsonMapper`:
+
+```java
+@Bean
+GuavaRangeParserModule guavaRangeParserModule() {
+    return new GuavaRangeParserModule();
+}
+```
+
+The Jackson 3 module also:
+
+- reads and writes ranges used as map keys (`Map<Range<Integer>, String>`), in the same notation;
+- follows the mapper's coercion settings for empty strings, so `""` is an error by default and
+  becomes `null` with `ACCEPT_EMPTY_STRING_AS_NULL_OBJECT`;
+- writes a range as a typed string under polymorphic typing. Reading it back needs a declared
+  element type (`Range<Integer>`); a range in an `Object`-typed slot cannot be read;
+- stays Java-serializable with its default parser, so a `JsonMapper` using it can be serialized.
+  A module built with a custom `RangeParser` cannot.
 
 ### Spring Boot Integration
 

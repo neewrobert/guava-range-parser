@@ -41,4 +41,5 @@ This security policy applies to the latest released version of guava-range-parse
 
 - `guava-range-parser-core`
 - `guava-range-parser-jackson`
+- `guava-range-parser-jackson3`
 - `guava-range-parser-spring`

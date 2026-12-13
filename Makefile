@@ -74,6 +74,7 @@ coverage:
 	@echo "Coverage reports generated:"
 	@echo "  - guava-range-parser-core/target/site/jacoco/index.html"
 	@echo "  - guava-range-parser-jackson/target/site/jacoco/index.html"
+	@echo "  - guava-range-parser-jackson3/target/site/jacoco/index.html"
 	@echo "  - guava-range-parser-spring/target/site/jacoco/index.html"
 
 pitest:
