@@ -796,6 +796,99 @@ class RangeParserTest {
   }
 
   @Nested
+  class ErrorPositions {
+
+    private static int positionOf(RangeParser parser, String input) {
+      try {
+        parser.parseRange(input, String.class);
+      } catch (RangeParseException e) {
+        return e.getPosition();
+      }
+      throw new AssertionError("Expected a RangeParseException for: " + input);
+    }
+
+    private static int positionOf(String input) {
+      return positionOf(RangeParser.builder().build(), input);
+    }
+
+    /** Reads strings as they are, except "N", for which the adapter returns null. */
+    private static RangeParser parserRejectingN() {
+      return RangeParser.builder()
+          .registerType(String.class, value -> value.equals("N") ? null : value)
+          .build();
+    }
+
+    @Test
+    void tooShortInputHasNoPosition() {
+      assertThat(positionOf("[1]")).isEqualTo(-1);
+    }
+
+    @Test
+    void badOpeningBracketPointsAtIt() {
+      assertThat(positionOf(" {1..5]")).isEqualTo(1);
+    }
+
+    @Test
+    void badClosingBracketPointsAtIt() {
+      assertThat(positionOf(" [1..5}")).isEqualTo(6);
+    }
+
+    @Test
+    void missingSeparatorPointsAfterOpeningBracket() {
+      assertThat(positionOf(" [12345]")).isEqualTo(2);
+    }
+
+    @Test
+    void missingLowerBoundPointsAfterOpeningBracket() {
+      assertThat(positionOf(" [..555]")).isEqualTo(2);
+    }
+
+    @Test
+    void missingUpperBoundPointsAfterSeparator() {
+      assertThat(positionOf(" [555..]")).isEqualTo(7);
+    }
+
+    @Test
+    void closedNegativeInfinityPointsAtOpeningBracket() {
+      assertThat(positionOf(" [-∞..5]")).isEqualTo(1);
+    }
+
+    @Test
+    void closedPositiveInfinityPointsAtClosingBracket() {
+      assertThat(positionOf(" [1..+∞]")).isEqualTo(7);
+    }
+
+    @Test
+    void lowerGreaterThanUpperPointsAtLowerValue() {
+      assertThat(positionOf("  [  b..a]")).isEqualTo(5);
+    }
+
+    @Test
+    void lowerGreaterThanUpperPointsAtLowerValueInLenientInput() {
+      RangeParser lenient = RangeParser.builder().lenient(true).build();
+      assertThat(positionOf(lenient, " b..a")).isEqualTo(1);
+    }
+
+    @Test
+    void lowerGreaterThanUpperIsReportedAsIs() {
+      assertThatThrownBy(() -> RangeParser.parse("[100..0]", Integer.class))
+          .isInstanceOf(RangeParseException.class)
+          .hasMessageStartingWith("Invalid range: lower bound")
+          .hasNoCause();
+    }
+
+    @Test
+    void nullLowerValuePointsAtIt() {
+      assertThat(positionOf(parserRejectingN(), "  [ N..b]")).isEqualTo(4);
+    }
+
+    @Test
+    void nullUpperValuePointsAtIt() {
+      assertThat(positionOf(parserRejectingN(), "  [ a..  N]")).isEqualTo(9);
+    }
+  }
+
+  @Nested
   class RangeParseExceptionDetails {
 
     @Test

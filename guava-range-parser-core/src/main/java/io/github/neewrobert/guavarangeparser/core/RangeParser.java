@@ -231,8 +231,10 @@ public final class RangeParser {
     // Compute positions of trimmed values within the original string
     int lowerLeadingSpaces = lowerRaw.length() - lowerRaw.stripLeading().length();
     int upperLeadingSpaces = upperRaw.length() - upperRaw.stripLeading().length();
-    int openBracketPos = lenientWrapped ? -1 : trimOffset;
-    int closeBracketPos = lenientWrapped ? -1 : trimOffset + normalized.length() - 1;
+    // Only reported for a closed infinite bound, which bracket-less lenient input cannot have:
+    // its implied brackets are open on an infinite bound.
+    int openBracketPos = trimOffset;
+    int closeBracketPos = trimOffset + normalized.length() - 1;
     int lowerPartPos = trimOffset + bracketOffset + lowerLeadingSpaces;
     int upperPartPos =
         trimOffset + bracketOffset + separatorIndex + SEPARATOR.length() + upperLeadingSpaces;
