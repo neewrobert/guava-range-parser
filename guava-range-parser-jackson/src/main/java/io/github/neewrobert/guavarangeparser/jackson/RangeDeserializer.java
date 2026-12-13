@@ -58,7 +58,27 @@ class RangeDeserializer extends JsonDeserializer<Range<?>> implements Contextual
     try {
       return parser.parseRange(notation, rawClass);
     } catch (RangeParseException e) {
-      return (Range<T>) ctxt.handleWeirdStringValue(Range.class, notation, e.getMessage());
+      return (Range<T>) handleInvalidNotation(ctxt, notation, e);
+    }
+  }
+
+  /**
+   * Reports invalid notation through Jackson, so problem handlers can still recover, and keeps the
+   * parse failure reachable from the exception Jackson raises. It becomes the cause, or a
+   * suppressed exception when that exception cannot take a new cause.
+   */
+  private static Object handleInvalidNotation(
+      DeserializationContext ctxt, String notation, RangeParseException parseFailure)
+      throws IOException {
+    try {
+      return ctxt.handleWeirdStringValue(Range.class, notation, "%s", parseFailure.getMessage());
+    } catch (IOException e) {
+      try {
+        e.initCause(parseFailure);
+      } catch (IllegalStateException causeAlreadySet) {
+        e.addSuppressed(parseFailure);
+      }
+      throw e;
     }
   }
 }

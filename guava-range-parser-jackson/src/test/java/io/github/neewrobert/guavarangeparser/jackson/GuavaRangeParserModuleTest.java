@@ -5,12 +5,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import com.google.common.collect.Range;
 import io.github.neewrobert.guavarangeparser.core.InfinityStyle;
+import io.github.neewrobert.guavarangeparser.core.RangeParseException;
 import io.github.neewrobert.guavarangeparser.core.RangeParser;
+import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Nested;
@@ -470,6 +475,98 @@ class GuavaRangeParserModuleTest {
           """;
       assertThatThrownBy(() -> mapper.readValue(json, new TypeReference<Range<Integer>>() {}))
           .isInstanceOf(MismatchedInputException.class);
+    }
+
+    @Test
+    void invalidNotationKeepsParseFailureAsCause() {
+      assertThatThrownBy(
+              () -> mapper.readValue("\"invalid\"", new TypeReference<Range<Integer>>() {}))
+          .isInstanceOf(InvalidFormatException.class)
+          .hasMessageContaining("Invalid range format")
+          .cause()
+          .isInstanceOf(RangeParseException.class);
+    }
+
+    @Test
+    void failingTypeAdapterIsReachableFromTheFailure() {
+      RangeParser parser =
+          RangeParser.builder()
+              .registerType(
+                  Label.class,
+                  value -> {
+                    throw new IllegalStateException("adapter failed on " + value);
+                  })
+              .build();
+      ObjectMapper adapterMapper =
+          new ObjectMapper()
+              .registerModule(GuavaRangeParserModule.builder().parser(parser).build());
+
+      assertThatThrownBy(
+              () -> adapterMapper.readValue("\"[a..b]\"", new TypeReference<Range<Label>>() {}))
+          .isInstanceOf(InvalidFormatException.class)
+          .rootCause()
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage("adapter failed on a");
+    }
+
+    @Test
+    void problemHandlerCanStillRecover() throws JsonProcessingException {
+      ObjectMapper recovering =
+          new ObjectMapper()
+              .registerModule(new GuavaRangeParserModule())
+              .addHandler(
+                  new DeserializationProblemHandler() {
+                    @Override
+                    public Object handleWeirdStringValue(
+                        DeserializationContext ctxt,
+                        Class<?> targetType,
+                        String valueToConvert,
+                        String failureMsg) {
+                      return Range.all();
+                    }
+                  });
+
+      Range<Integer> range = recovering.readValue("\"invalid\"", new TypeReference<>() {});
+      assertThat(range).isEqualTo(Range.all());
+    }
+
+    @Test
+    void problemHandlerFailureKeepsItsCauseAndSuppressesTheParseFailure() {
+      IllegalStateException handlerCause = new IllegalStateException("handler cause");
+      ObjectMapper failing =
+          new ObjectMapper()
+              .registerModule(new GuavaRangeParserModule())
+              .addHandler(
+                  new DeserializationProblemHandler() {
+                    @Override
+                    public Object handleWeirdStringValue(
+                        DeserializationContext ctxt,
+                        Class<?> targetType,
+                        String valueToConvert,
+                        String failureMsg)
+                        throws IOException {
+                      throw JsonMappingException.from(ctxt.getParser(), "rejected", handlerCause);
+                    }
+                  });
+
+      assertThatThrownBy(
+              () -> failing.readValue("\"invalid\"", new TypeReference<Range<Integer>>() {}))
+          .isInstanceOf(JsonMappingException.class)
+          .hasMessageContaining("rejected")
+          .hasCause(handlerCause)
+          .satisfies(
+              failure ->
+                  assertThat(failure.getSuppressed())
+                      .singleElement()
+                      .isInstanceOf(RangeParseException.class));
+    }
+
+    record Label(String text) implements Comparable<Label> {
+
+      @Override
+      public int compareTo(Label other) {
+        return text.compareTo(other.text);
+      }
     }
   }
 
