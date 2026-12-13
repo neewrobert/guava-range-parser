@@ -11,9 +11,12 @@ import io.github.neewrobert.guavarangeparser.core.RangeParser;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InvalidObjectException;
 import java.io.NotSerializableException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -82,6 +85,12 @@ class RangeJacksonFeaturesTest {
       JavaType type = JsonMapper.shared().constructType(INT_RANGE);
       RangeDeserializer deserializer = new RangeDeserializer(RangeParser.builder().build(), type);
       assertThat(deserializer.handledType()).isEqualTo(Range.class);
+    }
+
+    @Test
+    void deserializerIsCachable() {
+      JavaType type = JsonMapper.shared().constructType(INT_RANGE);
+      assertThat(new RangeDeserializer(RangeParser.builder().build(), type).isCachable()).isTrue();
     }
 
     @Test
@@ -456,6 +465,20 @@ class RangeJacksonFeaturesTest {
       assertThatThrownBy(() -> serialize(module))
           .isInstanceOf(NotSerializableException.class)
           .hasMessageContaining("GuavaRangeParserModule with a custom RangeParser");
+    }
+
+    @Test
+    void streamNamingTheModuleDirectlyIsRejected() throws Exception {
+      Method readObject =
+          GuavaRangeParserModule.class.getDeclaredMethod("readObject", ObjectInputStream.class);
+      readObject.setAccessible(true);
+      GuavaRangeParserModule module = new GuavaRangeParserModule();
+
+      assertThatThrownBy(() -> readObject.invoke(module, (ObjectInputStream) null))
+          .isInstanceOf(InvocationTargetException.class)
+          .cause()
+          .isInstanceOf(InvalidObjectException.class)
+          .hasMessageContaining("must be deserialized from its serialized form");
     }
 
     private static byte[] serialize(Object value) throws IOException {

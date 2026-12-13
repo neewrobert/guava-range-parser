@@ -8,7 +8,9 @@ import io.github.neewrobert.guavarangeparser.core.RangeFormatter;
 import io.github.neewrobert.guavarangeparser.core.RangeParser;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InvalidObjectException;
 import java.io.NotSerializableException;
+import java.io.ObjectInputStream;
 import java.io.ObjectStreamException;
 import java.io.Serial;
 import java.io.Serializable;
@@ -166,6 +168,16 @@ public final class GuavaRangeParserModule extends JacksonModule implements Seria
               + " serializable");
     }
     return new SerializedForm(infinityStyle);
+  }
+
+  /**
+   * Rejects a stream that names this class directly. A module is only ever written as its {@link
+   * SerializedForm}, so such a stream is forged and would yield a module without a parser.
+   */
+  @Serial
+  private void readObject(ObjectInputStream in) throws InvalidObjectException {
+    throw new InvalidObjectException(
+        GuavaRangeParserModule.class.getName() + " must be deserialized from its serialized form");
   }
 
   private record SerializedForm(InfinityStyle infinityStyle) implements Serializable {

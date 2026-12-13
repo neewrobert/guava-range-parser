@@ -31,6 +31,12 @@ final class RangeDeserializer extends StdDeserializer<Range<?>> {
     this.reader = new RangeReader(parser, rangeType);
   }
 
+  /** The deserializer is immutable and specific to one range type, so Jackson may cache it. */
+  @Override
+  public boolean isCachable() {
+    return true;
+  }
+
   @Override
   public Range<?> deserialize(JsonParser p, DeserializationContext ctxt) throws JacksonException {
     if (!p.hasToken(JsonToken.VALUE_STRING)) {
