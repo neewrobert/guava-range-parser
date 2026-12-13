@@ -33,6 +33,7 @@
         <module>guava-range-parser-core</module>
         <module>guava-range-parser-examples</module>
         <module>guava-range-parser-jackson</module>
+        <module>guava-range-parser-jackson3</module>
         <module>guava-range-parser-spring</module>
     </modules>
 
@@ -143,6 +144,11 @@
             <dependency>
                 <groupId>io.github.neewrobert</groupId>
                 <artifactId>guava-range-parser-jackson</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.github.neewrobert</groupId>
+                <artifactId>guava-range-parser-jackson3</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

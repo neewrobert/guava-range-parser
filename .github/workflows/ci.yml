@@ -77,7 +77,7 @@ jobs:
           cache: 'maven'
 
       - name: Build and run Pitest
-        run: mvn test-compile pitest:mutationCoverage -Pdev,pitest -pl guava-range-parser-core,guava-range-parser-jackson,guava-range-parser-spring -am
+        run: mvn test-compile pitest:mutationCoverage -Pdev,pitest -pl guava-range-parser-core,guava-range-parser-jackson,guava-range-parser-jackson3,guava-range-parser-spring -am
 
       - name: Upload mutation reports
         uses: actions/upload-artifact@v7
