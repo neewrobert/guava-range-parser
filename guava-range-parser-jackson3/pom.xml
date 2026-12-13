@@ -26,7 +26,7 @@
             <artifactId>guava-range-parser-core</artifactId>
         </dependency>
 
-        <!-- Jackson 3 (version managed by the Spring Boot BOM) -->
+        <!-- Jackson 3 -->
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>

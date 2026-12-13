@@ -67,6 +67,7 @@
         <!-- Dependency versions -->
         <guava.version>33.8.0-jre</guava.version>
         <jackson.version>2.23.0</jackson.version>
+        <jackson3.version>3.1.8</jackson3.version>
 
         <!-- Code coverage -->
         <jacoco.version>0.8.16</jacoco.version>
@@ -107,6 +108,15 @@
                 <groupId>com.fasterxml.jackson</groupId>
                 <artifactId>jackson-bom</artifactId>
                 <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Jackson 3 BOM - explicit so the build also resolves it against Spring Boot 3.5 -->
+            <dependency>
+                <groupId>tools.jackson</groupId>
+                <artifactId>jackson-bom</artifactId>
+                <version>${jackson3.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
