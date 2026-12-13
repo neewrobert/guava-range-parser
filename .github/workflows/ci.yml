@@ -13,6 +13,13 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Maven Central rate limits shared CI runners (HTTP 429). Retry those
+  # responses more often and back off longer than the defaults (3 tries, 5 s).
+  MAVEN_ARGS: >-
+    -Daether.connector.http.retryHandler.count=10
+    -Daether.connector.http.retryHandler.interval=10000
+
 jobs:
   build:
     name: Build and Test
@@ -27,7 +34,24 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: 'maven'
+
+      # Not setup-java's built-in cache: its key has no fallback, so any POM
+      # change starts every job with an empty repository, and that many cold
+      # downloads at once get rate limited (HTTP 429) by Maven Central.
+      - name: Cache Maven repository
+        uses: actions/cache@v6
+        with:
+          # Leave out this project's own artifacts, which the compat jobs
+          # install, so a restored cache never supplies a stale build of them,
+          # and the NVD database, which the security scan caches on its own.
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/neewrobert
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
 
       - name: Build and Test with Coverage
         run: mvn clean verify -Pdev,coverage
@@ -53,7 +77,24 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: 'maven'
+
+      # Not setup-java's built-in cache: its key has no fallback, so any POM
+      # change starts every job with an empty repository, and that many cold
+      # downloads at once get rate limited (HTTP 429) by Maven Central.
+      - name: Cache Maven repository
+        uses: actions/cache@v6
+        with:
+          # Leave out this project's own artifacts, which the compat jobs
+          # install, so a restored cache never supplies a stale build of them,
+          # and the NVD database, which the security scan caches on its own.
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/neewrobert
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
 
       - name: Check code formatting
         run: mvn com.spotify.fmt:fmt-maven-plugin:check
@@ -74,7 +115,24 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: 'maven'
+
+      # Not setup-java's built-in cache: its key has no fallback, so any POM
+      # change starts every job with an empty repository, and that many cold
+      # downloads at once get rate limited (HTTP 429) by Maven Central.
+      - name: Cache Maven repository
+        uses: actions/cache@v6
+        with:
+          # Leave out this project's own artifacts, which the compat jobs
+          # install, so a restored cache never supplies a stale build of them,
+          # and the NVD database, which the security scan caches on its own.
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/neewrobert
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
 
       - name: Build and run Pitest
         run: mvn test-compile pitest:mutationCoverage -Pdev,pitest -pl guava-range-parser-core,guava-range-parser-jackson,guava-range-parser-jackson3,guava-range-parser-spring -am
@@ -109,7 +167,24 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: 'maven'
+
+      # Not setup-java's built-in cache: its key has no fallback, so any POM
+      # change starts every job with an empty repository, and that many cold
+      # downloads at once get rate limited (HTTP 429) by Maven Central.
+      - name: Cache Maven repository
+        uses: actions/cache@v6
+        with:
+          # Leave out this project's own artifacts, which the compat jobs
+          # install, so a restored cache never supplies a stale build of them,
+          # and the NVD database, which the security scan caches on its own.
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/neewrobert
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
 
       - name: Test against Spring Boot ${{ matrix.spring-boot }}
         run: mvn -B clean test -Dspring-boot.version=${{ matrix.spring-boot }} -pl guava-range-parser-spring -am
@@ -127,7 +202,24 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: 'maven'
+
+      # Not setup-java's built-in cache: its key has no fallback, so any POM
+      # change starts every job with an empty repository, and that many cold
+      # downloads at once get rate limited (HTTP 429) by Maven Central.
+      - name: Cache Maven repository
+        uses: actions/cache@v6
+        with:
+          # Leave out this project's own artifacts, which the compat jobs
+          # install, so a restored cache never supplies a stale build of them,
+          # and the NVD database, which the security scan caches on its own.
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/neewrobert
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
 
       # The matrix above recompiles per version, so it cannot catch a newer
       # API baked into the jar we actually publish. This compiles against the
@@ -164,7 +256,24 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: 'maven'
+
+      # Not setup-java's built-in cache: its key has no fallback, so any POM
+      # change starts every job with an empty repository, and that many cold
+      # downloads at once get rate limited (HTTP 429) by Maven Central.
+      - name: Cache Maven repository
+        uses: actions/cache@v6
+        with:
+          # Leave out this project's own artifacts, which the compat jobs
+          # install, so a restored cache never supplies a stale build of them,
+          # and the NVD database, which the security scan caches on its own.
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/neewrobert
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
 
       # Spring Boot 3.5 does not manage Jackson 3, so jackson3.version decides
       # the version here. On Boot 4 the version Boot manages would win instead.
@@ -202,7 +311,24 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: 'maven'
+
+      # Not setup-java's built-in cache: its key has no fallback, so any POM
+      # change starts every job with an empty repository, and that many cold
+      # downloads at once get rate limited (HTTP 429) by Maven Central.
+      - name: Cache Maven repository
+        uses: actions/cache@v6
+        with:
+          # Leave out this project's own artifacts, which the compat jobs
+          # install, so a restored cache never supplies a stale build of them,
+          # and the NVD database, which the security scan caches on its own.
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/io/github/neewrobert
+            !~/.m2/repository/org/owasp/dependency-check-data
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-${{ github.job }}-
+            maven-
 
       - name: Cache NVD database
         uses: actions/cache@v6
