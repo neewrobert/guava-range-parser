@@ -56,7 +56,7 @@
 
         <!-- Security scanning -->
         <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
-        <error-prone-support.version>0.30.0</error-prone-support.version>
+        <error-prone-support.version>0.31.0</error-prone-support.version>
 
         <!-- Error Prone versions -->
         <error-prone.version>2.53.0</error-prone.version>
@@ -67,7 +67,7 @@
         <!-- Dependency versions -->
         <guava.version>33.8.0-jre</guava.version>
         <jackson.version>2.23.0</jackson.version>
-        <jackson3.version>3.1.8</jackson3.version>
+        <jackson3.version>3.3.0</jackson3.version>
 
         <!-- Code coverage -->
         <jacoco.version>0.8.16</jacoco.version>
@@ -85,7 +85,7 @@
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
-        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+        <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
         <maven.compiler.release>17</maven.compiler.release>
         <pitest-junit5.version>1.2.3</pitest-junit5.version>
 
