@@ -55,19 +55,19 @@
         <central-publishing-maven-plugin.version>1.3.1</central-publishing-maven-plugin.version>
 
         <!-- Security scanning -->
-        <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
-        <error-prone-support.version>0.30.0</error-prone-support.version>
+        <dependency-check-maven.version>13.1.0</dependency-check-maven.version>
+        <error-prone-support.version>0.32.0</error-prone-support.version>
 
         <!-- Error Prone versions -->
-        <error-prone.version>2.53.0</error-prone.version>
+        <error-prone.version>2.54.0</error-prone.version>
 
         <!-- Code formatting -->
         <fmt-maven-plugin.version>2.29</fmt-maven-plugin.version>
 
         <!-- Dependency versions -->
         <guava.version>33.8.0-jre</guava.version>
-        <jackson.version>2.23.0</jackson.version>
-        <jackson3.version>3.1.8</jackson3.version>
+        <jackson.version>2.23.1</jackson.version>
+        <jackson3.version>3.3.1</jackson3.version>
 
         <!-- Code coverage -->
         <jacoco.version>0.8.16</jacoco.version>
@@ -85,19 +85,19 @@
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
         <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
         <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
-        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+        <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
         <maven.compiler.release>17</maven.compiler.release>
         <pitest-junit5.version>1.2.3</pitest-junit5.version>
 
         <!-- Pitest mutation testing -->
-        <pitest.version>1.30.2</pitest.version>
+        <pitest.version>1.31.0</pitest.version>
         <!-- Build settings -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <!-- POM sorting -->
         <sortpom-maven-plugin.version>4.0.0</sortpom-maven-plugin.version>
-        <spring-boot.version>4.2.0</spring-boot.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
     </properties>
 
     <dependencyManagement>
@@ -307,7 +307,7 @@
                         <dependency>
                             <groupId>me.fabriciorby</groupId>
                             <artifactId>maven-surefire-junit5-tree-reporter</artifactId>
-                            <version>2.2.0</version>
+                            <version>2.2.1</version>
                         </dependency>
                     </dependencies>
                 </plugin>
